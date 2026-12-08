@@ -41,7 +41,7 @@ func Load() (Config, error) {
 
 	var origins []string
 	for _, part := range strings.Split(corsRaw, ",") {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
+		if trimmed := strings.TrimRight(strings.TrimSpace(part), "/"); trimmed != "" {
 			origins = append(origins, trimmed)
 		}
 	}

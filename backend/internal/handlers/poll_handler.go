@@ -121,11 +121,17 @@ func (h *PollHandler) CreatePoll(c *gin.Context) {
 		expiresAt = &t
 	}
 
+	isPublic := true
+	if req.IsPublic != nil {
+		isPublic = *req.IsPublic
+	}
+
 	poll := &models.Poll{
 		Slug:          slug,
 		Question:      question,
 		Options:       opts,
 		AllowMultiple: req.AllowMultiple,
+		IsPublic:      isPublic,
 		IsActive:      true,
 		TotalVotes:    0,
 		OwnerID:       ownerOID,
@@ -201,7 +207,31 @@ func (h *PollHandler) GetPoll(c *gin.Context) {
 		HasVoted:    hasVoted,
 		VotedOption: votedOpts,
 		ViewerCount: h.hub.ViewerCount(slug),
+		RecentFeed:  h.hub.GetRecentFeed(c.Request.Context(), slug),
 	})
+}
+
+func (h *PollHandler) ListPublicPolls(c *gin.Context) {
+	polls, err := h.repo.ListPublicPolls(c.Request.Context(), 12)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not fetch public polls"})
+		return
+	}
+	now := time.Now().UTC()
+	for i := range polls {
+		if polls[i].ExpiresAt != nil && now.After(*polls[i].ExpiresAt) {
+			polls[i].IsActive = false
+		}
+		if counts, total, err := h.hub.GetLiveCounts(c.Request.Context(), &polls[i]); err == nil {
+			for j := range polls[i].Options {
+				if cnt, ok := counts[polls[i].Options[j].ID]; ok {
+					polls[i].Options[j].Votes = cnt
+				}
+			}
+			polls[i].TotalVotes = total
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"polls": polls})
 }
 
 func (h *PollHandler) ListMyPolls(c *gin.Context) {
@@ -285,7 +315,19 @@ func (h *PollHandler) SubmitVote(c *gin.Context) {
 		return
 	}
 
-	counts, total, err := h.hub.IncrementAndPublish(c.Request.Context(), updatedPoll, optionIDs, voterKey)
+	labelByID := make(map[string]string, len(updatedPoll.Options))
+	for _, opt := range updatedPoll.Options {
+		labelByID[opt.ID] = opt.Text
+	}
+	chosenTexts := make([]string, 0, len(optionIDs))
+	for _, oid := range optionIDs {
+		if txt, ok := labelByID[oid]; ok {
+			chosenTexts = append(chosenTexts, txt)
+		}
+	}
+	votedLabel := strings.Join(chosenTexts, ", ")
+
+	counts, total, err := h.hub.IncrementAndPublish(c.Request.Context(), updatedPoll, optionIDs, voterKey, votedLabel)
 	if err == nil {
 		for i := range updatedPoll.Options {
 			if cnt, ok := counts[updatedPoll.Options[i].ID]; ok {

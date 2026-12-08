@@ -31,8 +31,9 @@ A full-stack live polling application built with **React**, **Go (Gin)**, **Mong
 - **Database (MongoDB):**
   - Persists `users`, `polls`, and `votes` collections with unique indexes on `users.email`, `polls.slug`, and a compound unique index `(pollId, voterKey)` on `votes` so duplicate votes fail atomically at the database level even under concurrent bursts.
 - **Realtime (Redis):**
-  - **Atomic Counters (`poll:counts:<slug>` Hash):** `HINCRBY` updates option tallies and `__total__` on every vote; `HGETALL` serves live snapshots with cache-aside hydration from MongoDB on miss.
-  - **Fast-Path Voter Check (`poll:voted:<slug>` Set):** Short-circuits repeat votes before database writes.
+  - **Atomic Counters (`poll:counts:<slug>` Hash):** `HINCRBY` updates option tallies and `__total__` on every vote; `HGETALL` serves live snapshots with cache-aside hydration from MongoDB on miss (`SetNX` lock).
+  - **Fast-Path Voter Check (`poll:voted:<slug>` Set) & Rate Guard (`poll:rate:<slug>`):** Short-circuits repeat votes before DB writes and rate-limits rapid vote floods (`INCR` + `EXPIRE`).
+  - **Live Vote Activity Feed (`poll:feed:<slug>` List):** Capped Redis List (`LPUSH`/`LTRIM`) preserves recent anonymized votes for live audience feeds.
   - **Pub/Sub Event Bus (`poll:events:<slug>`):** Every vote and creator open/close action publishes a typed JSON event (`vote_update`, `poll_status`, `viewer_count`) subscribed lazily by the Go WebSocket room hub, enabling horizontal scaling without losing live broadcasts.
 
 ## Project Structure
@@ -73,6 +74,7 @@ pulsepoll/
 | `POST` | `/api/auth/login` | Public | Authenticates creator and returns JWT |
 | `GET` | `/api/auth/me` | Bearer | Returns active user profile |
 | `POST` | `/api/polls` | Bearer | Validates & creates poll + seeds Redis counters |
+| `GET` | `/api/polls/public` | Public | Lists discoverable public polls with live tallies |
 | `GET` | `/api/polls/mine` | Bearer | Lists polls created by caller |
 | `GET` | `/api/polls/:slug` | Optional | Fetches poll state, live Redis tallies & viewer count |
 | `POST` | `/api/polls/:slug/vote` | Public | Validates vote, enforces uniqueness, increments Redis & publishes Pub/Sub |

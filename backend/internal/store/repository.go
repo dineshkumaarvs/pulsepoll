@@ -26,6 +26,7 @@ type Repository interface {
 	CreatePoll(ctx context.Context, poll *models.Poll) error
 	GetPollBySlug(ctx context.Context, slug string) (*models.Poll, error)
 	ListPollsByOwner(ctx context.Context, ownerID bson.ObjectID) ([]models.Poll, error)
+	ListPublicPolls(ctx context.Context, limit int64) ([]models.Poll, error)
 	SetPollActive(ctx context.Context, slug string, ownerID bson.ObjectID, active bool) (*models.Poll, error)
 	DeletePoll(ctx context.Context, slug string, ownerID bson.ObjectID) error
 

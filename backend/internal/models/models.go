@@ -29,6 +29,7 @@ type Poll struct {
 	Question      string        `bson:"question" json:"question"`
 	Options       []PollOption  `bson:"options" json:"options"`
 	AllowMultiple bool          `bson:"allowMultiple" json:"allowMultiple"`
+	IsPublic      bool          `bson:"isPublic" json:"isPublic"`
 	IsActive      bool          `bson:"isActive" json:"isActive"`
 	TotalVotes    int64         `bson:"totalVotes" json:"totalVotes"`
 	OwnerID       bson.ObjectID `bson:"ownerId" json:"ownerId"`
@@ -55,16 +56,25 @@ type PollEvent struct {
 	TotalVotes  int64            `json:"totalVotes"`
 	IsActive    bool             `json:"isActive"`
 	ViewerCount int64            `json:"viewerCount"`
+	RecentVote  *ActivityItem    `json:"recentVote,omitempty"`
+	Feed        []ActivityItem   `json:"feed,omitempty"`
 	Timestamp   string           `json:"timestamp"`
 }
 
-// PollView is returned by read endpoints, enriched with live Redis counters and viewer choice.
+// ActivityItem records an anonymized live vote entry stored in Redis List (poll:feed:<slug>).
+type ActivityItem struct {
+	OptionText string `json:"optionText"`
+	Timestamp  string `json:"timestamp"`
+}
+
+// PollView is returned by read endpoints, enriched with live Redis counters, feed, and viewer choice.
 type PollView struct {
 	Poll
-	IsOwner     bool     `json:"isOwner"`
-	HasVoted    bool     `json:"hasVoted"`
-	VotedOption []string `json:"votedOptions,omitempty"`
-	ViewerCount int64    `json:"viewerCount"`
+	IsOwner     bool           `json:"isOwner"`
+	HasVoted    bool           `json:"hasVoted"`
+	VotedOption []string       `json:"votedOptions,omitempty"`
+	ViewerCount int64          `json:"viewerCount"`
+	RecentFeed  []ActivityItem `json:"recentFeed,omitempty"`
 }
 
 type SignupRequest struct {
@@ -87,6 +97,7 @@ type CreatePollRequest struct {
 	Question      string   `json:"question"`
 	Options       []string `json:"options"`
 	AllowMultiple bool     `json:"allowMultiple"`
+	IsPublic      *bool    `json:"isPublic"`
 	ExpiresInMins int      `json:"expiresInMinutes"`
 }
 

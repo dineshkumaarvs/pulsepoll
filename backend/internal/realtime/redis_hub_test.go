@@ -51,12 +51,16 @@ func TestRedisHubCacheMissHydrationAndIncrement(t *testing.T) {
 	poll.TotalVotes = 6
 	poll.Options[0].Votes = 4
 
-	counts2, total2, err := hub.IncrementAndPublish(ctx, poll, []string{"opt_0"}, "voter-hydrate-1")
+	counts2, total2, err := hub.IncrementAndPublish(ctx, poll, []string{"opt_0"}, "voter-hydrate-1", "Yes")
 	if err != nil {
 		t.Fatalf("IncrementAndPublish after cache miss failed: %v", err)
 	}
 	if counts2["opt_0"] != 4 || total2 != 6 {
 		t.Fatalf("expected post-miss sync opt_0=4 total=6, got %v %d", counts2, total2)
+	}
+	feed := hub.GetRecentFeed(ctx, poll.Slug)
+	if len(feed) != 1 || feed[0].OptionText != "Yes" {
+		t.Fatalf("expected Redis recent feed to contain Yes, got %+v", feed)
 	}
 
 	voted, err := hub.HasVoterKeyCached(ctx, poll.Slug, "voter-hydrate-1")

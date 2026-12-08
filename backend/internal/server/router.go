@@ -75,6 +75,7 @@ func NewRouter(cfg config.Config, repo store.Repository, hub *realtime.RedisHub)
 		polls := api.Group("/polls")
 		{
 			polls.POST("", auth.RequireAuth(cfg.JWTSecret), pollHandler.CreatePoll)
+			polls.GET("/public", pollHandler.ListPublicPolls)
 			polls.GET("/mine", auth.RequireAuth(cfg.JWTSecret), pollHandler.ListMyPolls)
 			polls.GET("/:slug", auth.OptionalAuth(cfg.JWTSecret), pollHandler.GetPoll)
 			polls.POST("/:slug/vote", pollHandler.SubmitVote)

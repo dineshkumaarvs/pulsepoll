@@ -74,6 +74,7 @@ func (h *WSHandler) StreamPoll(c *gin.Context) {
 		TotalVotes:  total,
 		IsActive:    active,
 		ViewerCount: h.hub.ViewerCount(slug) + 1,
+		Feed:        h.hub.GetRecentFeed(c.Request.Context(), slug),
 		Timestamp:   time.Now().UTC().Format(time.RFC3339Nano),
 	}
 	if payload, err := json.Marshal(snapshot); err == nil {

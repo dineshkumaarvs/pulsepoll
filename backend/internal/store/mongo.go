@@ -57,6 +57,7 @@ func (m *MongoStore) ensureIndexes(ctx context.Context) error {
 	if _, err := m.polls.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "slug", Value: 1}}, Options: options.Index().SetUnique(true)},
 		{Keys: bson.D{{Key: "ownerId", Value: 1}, {Key: "createdAt", Value: -1}}},
+		{Keys: bson.D{{Key: "isPublic", Value: 1}, {Key: "createdAt", Value: -1}}},
 	}); err != nil {
 		return fmt.Errorf("polls index failed: %w", err)
 	}
@@ -145,6 +146,27 @@ func (m *MongoStore) GetPollBySlug(ctx context.Context, slug string) (*models.Po
 func (m *MongoStore) ListPollsByOwner(ctx context.Context, ownerID bson.ObjectID) ([]models.Poll, error) {
 	opts := options.Find().SetSort(bson.D{{Key: "createdAt", Value: -1}}).SetLimit(100)
 	cur, err := m.polls.Find(ctx, bson.D{{Key: "ownerId", Value: ownerID}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = cur.Close(ctx) }()
+
+	var polls []models.Poll
+	if err := cur.All(ctx, &polls); err != nil {
+		return nil, err
+	}
+	if polls == nil {
+		polls = []models.Poll{}
+	}
+	return polls, nil
+}
+
+func (m *MongoStore) ListPublicPolls(ctx context.Context, limit int64) ([]models.Poll, error) {
+	if limit <= 0 || limit > 24 {
+		limit = 12
+	}
+	opts := options.Find().SetSort(bson.D{{Key: "createdAt", Value: -1}}).SetLimit(limit)
+	cur, err := m.polls.Find(ctx, bson.D{{Key: "isPublic", Value: true}}, opts)
 	if err != nil {
 		return nil, err
 	}

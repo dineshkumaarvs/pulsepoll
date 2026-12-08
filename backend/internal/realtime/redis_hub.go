@@ -17,6 +17,7 @@ const (
 	redisCountsPrefix   = "poll:counts:"
 	redisVotedPrefix    = "poll:voted:"
 	redisEventPrefix    = "poll:events:"
+	redisFeedPrefix     = "poll:feed:"
 	redisRatePrefix     = "poll:rate:"
 	redisSeedLockPrefix = "poll:seedlock:"
 	cacheTTL            = 24 * time.Hour
@@ -152,9 +153,42 @@ func (h *RedisHub) AllowVoteAttempt(ctx context.Context, slug, clientKey string,
 	return cnt <= limit, nil
 }
 
+// RecordFeedItem pushes a live activity entry to Redis List (poll:feed:<slug>) capped at 8 items.
+func (h *RedisHub) RecordFeedItem(ctx context.Context, slug, optionText string) *models.ActivityItem {
+	item := models.ActivityItem{
+		OptionText: optionText,
+		Timestamp:  time.Now().UTC().Format(time.RFC3339),
+	}
+	if b, err := json.Marshal(item); err == nil {
+		feedKey := redisFeedPrefix + slug
+		pipe := h.rdb.Pipeline()
+		pipe.LPush(ctx, feedKey, string(b))
+		pipe.LTrim(ctx, feedKey, 0, 7)
+		pipe.Expire(ctx, feedKey, cacheTTL)
+		_, _ = pipe.Exec(ctx)
+	}
+	return &item
+}
+
+// GetRecentFeed reads the latest anonymized live vote feed entries from Redis List.
+func (h *RedisHub) GetRecentFeed(ctx context.Context, slug string) []models.ActivityItem {
+	raw, err := h.rdb.LRange(ctx, redisFeedPrefix+slug, 0, 7).Result()
+	if err != nil || len(raw) == 0 {
+		return nil
+	}
+	items := make([]models.ActivityItem, 0, len(raw))
+	for _, s := range raw {
+		var it models.ActivityItem
+		if json.Unmarshal([]byte(s), &it) == nil {
+			items = append(items, it)
+		}
+	}
+	return items
+}
+
 // IncrementAndPublish atomically increments option counts in Redis Hash, marks voterKey,
-// and publishes a typed PollEvent over Redis Pub/Sub so all connected WebSocket viewers update immediately.
-func (h *RedisHub) IncrementAndPublish(ctx context.Context, poll *models.Poll, optionIDs []string, voterKey string) (map[string]int64, int64, error) {
+// logs an activity item to Redis List, and publishes a PollEvent over Redis Pub/Sub.
+func (h *RedisHub) IncrementAndPublish(ctx context.Context, poll *models.Poll, optionIDs []string, voterKey, votedLabel string) (map[string]int64, int64, error) {
 	countKey := redisCountsPrefix + poll.Slug
 	votedKey := redisVotedPrefix + poll.Slug
 	lockKey := redisSeedLockPrefix + poll.Slug
@@ -208,6 +242,11 @@ func (h *RedisHub) IncrementAndPublish(ctx context.Context, poll *models.Poll, o
 		total = poll.TotalVotes
 	}
 
+	var feedItem *models.ActivityItem
+	if votedLabel != "" {
+		feedItem = h.RecordFeedItem(ctx, poll.Slug, votedLabel)
+	}
+
 	if err := h.PublishEvent(ctx, models.PollEvent{
 		Type:        "vote_update",
 		Slug:        poll.Slug,
@@ -215,6 +254,7 @@ func (h *RedisHub) IncrementAndPublish(ctx context.Context, poll *models.Poll, o
 		TotalVotes:  total,
 		IsActive:    poll.IsActive,
 		ViewerCount: h.ViewerCount(poll.Slug),
+		RecentVote:  feedItem,
 		Timestamp:   time.Now().UTC().Format(time.RFC3339Nano),
 	}); err != nil {
 		return counts, total, err
@@ -253,7 +293,7 @@ func (h *RedisHub) PublishEvent(ctx context.Context, ev models.PollEvent) error 
 
 // DeletePollCache cleans Redis keys when a creator deletes a poll.
 func (h *RedisHub) DeletePollCache(ctx context.Context, slug string) {
-	_ = h.rdb.Del(ctx, redisCountsPrefix+slug, redisVotedPrefix+slug).Err()
+	_ = h.rdb.Del(ctx, redisCountsPrefix+slug, redisVotedPrefix+slug, redisFeedPrefix+slug).Err()
 }
 
 // ViewerCount returns the active WebSocket connection count watching a poll room.

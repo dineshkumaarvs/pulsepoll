@@ -190,8 +190,19 @@ func TestEndToEndPollingAuthValidationAndRedisWebSocket(t *testing.T) {
 	}
 	ev1 := waitForEvent(ws1, "vote_update")
 	ev2 := waitForEvent(ws2, "vote_update")
-	if ev1.Counts["opt_0"] != 1 || ev2.TotalVotes != 1 {
-		t.Fatalf("unexpected ws live counts: ev1=%+v ev2=%+v", ev1, ev2)
+	if ev1.Counts["opt_0"] != 1 || ev2.TotalVotes != 1 || ev1.RecentVote == nil || ev1.RecentVote.OptionText == "" {
+		t.Fatalf("unexpected ws live counts/feed: ev1=%+v ev2=%+v", ev1, ev2)
+	}
+
+	// Verify /api/polls/public discovers the live poll
+	pubResp := doJSON(t, http.MethodGet, ts.URL+"/api/polls/public", "", nil)
+	var pubData struct {
+		Polls []models.Poll `json:"polls"`
+	}
+	_ = json.NewDecoder(pubResp.Body).Decode(&pubData)
+	_ = pubResp.Body.Close()
+	if pubResp.StatusCode != http.StatusOK || len(pubData.Polls) != 1 || pubData.Polls[0].Slug != created.Slug {
+		t.Fatalf("expected poll %s on /api/polls/public, got %+v", created.Slug, pubData.Polls)
 	}
 
 	// 8. Duplicate vote from same voterKey blocked with 409 Conflict

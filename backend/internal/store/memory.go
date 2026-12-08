@@ -119,6 +119,25 @@ func (s *MemoryStore) ListPollsByOwner(_ context.Context, ownerID bson.ObjectID)
 	return list, nil
 }
 
+func (s *MemoryStore) ListPublicPolls(_ context.Context, limit int64) ([]models.Poll, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var list []models.Poll
+	for _, p := range s.pollsBySlug {
+		if p.IsPublic {
+			list = append(list, *clonePoll(p))
+		}
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].CreatedAt.After(list[j].CreatedAt) })
+	if limit > 0 && int64(len(list)) > limit {
+		list = list[:limit]
+	}
+	if list == nil {
+		list = []models.Poll{}
+	}
+	return list, nil
+}
+
 func (s *MemoryStore) SetPollActive(_ context.Context, slug string, ownerID bson.ObjectID, active bool) (*models.Poll, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

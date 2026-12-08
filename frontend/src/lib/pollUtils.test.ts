@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcOptionPercent, formatCountdown, isPollExpired, mergePollEvent } from './pollUtils.ts';
+import { calcOptionPercent, formatCountdown, isPollExpired, mergePollEvent, normalizeApiBase } from './pollUtils.ts';
 import type { PollView } from '../types.ts';
 
 test('calcOptionPercent computes accurate integer percentages safely', () => {
@@ -65,4 +65,13 @@ test('mergePollEvent updates live counts, active state, and viewer count', () =>
     timestamp: '2026-12-08T18:00:10.000Z',
   });
   assert.equal(afterClose.isActive, false);
+});
+
+test('normalizeApiBase expands bare Render Blueprint hosts and preserves full URLs', () => {
+  assert.equal(normalizeApiBase(''), '');
+  assert.equal(normalizeApiBase('pulsepoll-api-5uv1'), 'https://pulsepoll-api-5uv1.onrender.com');
+  assert.equal(normalizeApiBase('https://pulsepoll-api-5uv1/'), 'https://pulsepoll-api-5uv1.onrender.com');
+  assert.equal(normalizeApiBase('pulsepoll-api-5uv1.onrender.com/'), 'https://pulsepoll-api-5uv1.onrender.com');
+  assert.equal(normalizeApiBase('http://localhost:8080/'), 'http://localhost:8080');
+  assert.equal(normalizeApiBase('localhost:8080'), 'http://localhost:8080');
 });

@@ -1,10 +1,10 @@
 import { AuthResponse, Poll, PollView, User } from '../types';
+import { normalizeApiBase } from './pollUtils';
 
 const TOKEN_STORAGE_KEY = 'pulsepoll_jwt';
 const VOTER_STORAGE_KEY = 'pulsepoll_voter_key';
 
-const rawApi = ((import.meta.env.VITE_API_URL as string | undefined) || '').trim().replace(/\/+$/, '');
-export const API_BASE = rawApi && !/^https?:\/\//i.test(rawApi) ? `https://${rawApi}` : rawApi;
+export const API_BASE = normalizeApiBase((import.meta.env.VITE_API_URL as string | undefined) || '');
 
 export function buildWsUrl(slug: string): string {
   if (API_BASE) {

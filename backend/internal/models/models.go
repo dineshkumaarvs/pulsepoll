@@ -49,17 +49,21 @@ type Vote struct {
 }
 
 // PollEvent is published via Redis Pub/Sub and streamed to WebSocket clients.
+// Counts, TotalVotes, and IsActive are omitted on metadata-only events such as viewer_count.
 type PollEvent struct {
 	Type        string           `json:"type"`
 	Slug        string           `json:"slug"`
-	Counts      map[string]int64 `json:"counts"`
-	TotalVotes  int64            `json:"totalVotes"`
-	IsActive    bool             `json:"isActive"`
+	Counts      map[string]int64 `json:"counts,omitempty"`
+	TotalVotes  *int64           `json:"totalVotes,omitempty"`
+	IsActive    *bool            `json:"isActive,omitempty"`
 	ViewerCount int64            `json:"viewerCount"`
 	RecentVote  *ActivityItem    `json:"recentVote,omitempty"`
 	Feed        []ActivityItem   `json:"feed,omitempty"`
 	Timestamp   string           `json:"timestamp"`
 }
+
+func Int64Ptr(v int64) *int64 { return &v }
+func BoolPtr(v bool) *bool    { return &v }
 
 // ActivityItem records an anonymized live vote entry stored in Redis List (poll:feed:<slug>).
 type ActivityItem struct {

@@ -2,6 +2,14 @@
 
 A full-stack live polling application built with **React**, **Go (Gin)**, **MongoDB**, and **Redis**. Creators sign up/log in to launch polls, share a short URL or QR code, and watch audience votes stream live across all connected browsers with zero page refreshes.
 
+## Live Deployment
+
+- **Live Web App:** https://pulsepoll-web.onrender.com
+- **API Health Check:** https://pulsepoll-api-5uv1.onrender.com/health (`{"mongo":"connected","redis":"connected","status":"ok"}`)
+- **Cloud Stack:** Render Static SPA (`frontend/dist`), Render Docker Go (`Gin`) Web Service, Render Managed Valkey/Redis, and MongoDB Atlas (`M0`).
+
+> Note: The backend runs on Render's free tier, so the very first request after 15 minutes of inactivity may take ~30–50s to wake the container before streaming instantaneously.
+
 ## Architecture Overview
 
 ```text

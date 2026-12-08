@@ -165,17 +165,6 @@ func TestEndToEndPollingAuthValidationAndRedisWebSocket(t *testing.T) {
 		t.Fatalf("expected ws2 snapshot, got type=%s err=%v", snap2.Type, err)
 	}
 
-	// 7. Submit vote from Voter 1
-	vResp := doJSON(t, http.MethodPost, ts.URL+"/api/polls/"+created.Slug+"/vote", "", map[string]any{
-		"optionIds": []string{"opt_0"},
-		"voterKey":  "voter-alpha-browser-1",
-	})
-	if vResp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 vote, got %d", vResp.StatusCode)
-	}
-	_ = vResp.Body.Close()
-
-	// Both WS watchers must receive vote_update with counts["opt_0"] == 1
 	waitForEvent := func(ws *websocket.Conn, expectType string) models.PollEvent {
 		_ = ws.SetReadDeadline(time.Now().Add(3 * time.Second))
 		for {
@@ -188,9 +177,30 @@ func TestEndToEndPollingAuthValidationAndRedisWebSocket(t *testing.T) {
 			}
 		}
 	}
+
+	// Ensure viewer_count updates omit counts/totalVotes/isActive so they never overwrite active poll state.
+	viewerEv := waitForEvent(ws1, "viewer_count")
+	for viewerEv.ViewerCount < 2 {
+		viewerEv = waitForEvent(ws1, "viewer_count")
+	}
+	if viewerEv.Counts != nil || viewerEv.TotalVotes != nil || viewerEv.IsActive != nil {
+		t.Fatalf("viewer_count must omit poll state fields, got %+v", viewerEv)
+	}
+
+	// 7. Submit vote from Voter 1
+	vResp := doJSON(t, http.MethodPost, ts.URL+"/api/polls/"+created.Slug+"/vote", "", map[string]any{
+		"optionIds": []string{"opt_0"},
+		"voterKey":  "voter-alpha-browser-1",
+	})
+	if vResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 vote, got %d", vResp.StatusCode)
+	}
+	_ = vResp.Body.Close()
+
+	// Both WS watchers must receive vote_update with counts["opt_0"] == 1
 	ev1 := waitForEvent(ws1, "vote_update")
 	ev2 := waitForEvent(ws2, "vote_update")
-	if ev1.Counts["opt_0"] != 1 || ev2.TotalVotes != 1 || ev1.RecentVote == nil || ev1.RecentVote.OptionText == "" {
+	if ev1.Counts["opt_0"] != 1 || ev2.TotalVotes == nil || *ev2.TotalVotes != 1 || ev1.RecentVote == nil || ev1.RecentVote.OptionText == "" {
 		t.Fatalf("unexpected ws live counts/feed: ev1=%+v ev2=%+v", ev1, ev2)
 	}
 
@@ -254,7 +264,7 @@ func TestEndToEndPollingAuthValidationAndRedisWebSocket(t *testing.T) {
 	}
 	_ = closeResp.Body.Close()
 	closedEv := waitForEvent(ws1, "poll_status")
-	if closedEv.IsActive {
+	if closedEv.IsActive == nil || *closedEv.IsActive {
 		t.Fatal("expected poll_status event with isActive=false")
 	}
 

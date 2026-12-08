@@ -23,6 +23,11 @@ const (
 	cacheTTL            = 24 * time.Hour
 )
 
+type roomSub struct {
+	cancel context.CancelFunc
+	ready  chan struct{}
+}
+
 // RedisHub drives real-time poll tallies (Redis Hash HINCRBY/HGETALL),
 // fast duplicate-vote checks (Redis Set), and cross-instance WebSocket broadcasts (Redis Pub/Sub).
 type RedisHub struct {
@@ -30,7 +35,7 @@ type RedisHub struct {
 
 	mu       sync.RWMutex
 	rooms    map[string]map[*Client]struct{}
-	roomSubs map[string]context.CancelFunc
+	roomSubs map[string]*roomSub
 }
 
 // Client wraps a single WebSocket connection subscribed to one poll slug.
@@ -55,7 +60,7 @@ func NewRedisHub(redisURL string) (*RedisHub, error) {
 	return &RedisHub{
 		rdb:      client,
 		rooms:    make(map[string]map[*Client]struct{}),
-		roomSubs: make(map[string]context.CancelFunc),
+		roomSubs: make(map[string]*roomSub),
 	}, nil
 }
 
@@ -64,14 +69,14 @@ func NewRedisHubWithClient(client *redis.Client) *RedisHub {
 	return &RedisHub{
 		rdb:      client,
 		rooms:    make(map[string]map[*Client]struct{}),
-		roomSubs: make(map[string]context.CancelFunc),
+		roomSubs: make(map[string]*roomSub),
 	}
 }
 
 func (h *RedisHub) Close() error {
 	h.mu.Lock()
-	for slug, cancel := range h.roomSubs {
-		cancel()
+	for slug, sub := range h.roomSubs {
+		sub.cancel()
 		delete(h.roomSubs, slug)
 	}
 	h.mu.Unlock()
@@ -251,8 +256,8 @@ func (h *RedisHub) IncrementAndPublish(ctx context.Context, poll *models.Poll, o
 		Type:        "vote_update",
 		Slug:        poll.Slug,
 		Counts:      counts,
-		TotalVotes:  total,
-		IsActive:    poll.IsActive,
+		TotalVotes:  models.Int64Ptr(total),
+		IsActive:    models.BoolPtr(poll.IsActive),
 		ViewerCount: h.ViewerCount(poll.Slug),
 		RecentVote:  feedItem,
 		Timestamp:   time.Now().UTC().Format(time.RFC3339Nano),
@@ -276,8 +281,8 @@ func (h *RedisHub) PublishStatusChange(ctx context.Context, poll *models.Poll) e
 		Type:        "poll_status",
 		Slug:        poll.Slug,
 		Counts:      counts,
-		TotalVotes:  total,
-		IsActive:    poll.IsActive,
+		TotalVotes:  models.Int64Ptr(total),
+		IsActive:    models.BoolPtr(poll.IsActive),
 		ViewerCount: h.ViewerCount(poll.Slug),
 		Timestamp:   time.Now().UTC().Format(time.RFC3339Nano),
 	})
@@ -320,12 +325,14 @@ func (h *RedisHub) Register(slug string, conn *websocket.Conn) *Client {
 	}
 	room[client] = struct{}{}
 
-	if _, subExists := h.roomSubs[slug]; !subExists {
+	sub, subExists := h.roomSubs[slug]
+	if !subExists {
 		subCtx, cancel := context.WithCancel(context.Background())
-		h.roomSubs[slug] = cancel
-		go h.listenRedisRoom(subCtx, slug)
+		sub = &roomSub{cancel: cancel, ready: make(chan struct{})}
+		h.roomSubs[slug] = sub
+		go h.listenRedisRoom(subCtx, slug, sub.ready)
 	}
-	viewers := int64(len(room))
+	readyCh := sub.ready
 	h.mu.Unlock()
 
 	go client.writePump()
@@ -334,10 +341,15 @@ func (h *RedisHub) Register(slug string, conn *websocket.Conn) *Client {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
+		select {
+		case <-readyCh:
+		case <-ctx.Done():
+			return
+		}
 		_ = h.PublishEvent(ctx, models.PollEvent{
 			Type:        "viewer_count",
 			Slug:        slug,
-			ViewerCount: viewers,
+			ViewerCount: h.ViewerCount(slug),
 			Timestamp:   time.Now().UTC().Format(time.RFC3339Nano),
 		})
 	}()
@@ -355,8 +367,8 @@ func (h *RedisHub) unregister(c *Client) {
 		viewers = int64(len(room))
 		if len(room) == 0 {
 			delete(h.rooms, c.slug)
-			if cancel, subOk := h.roomSubs[c.slug]; subOk {
-				cancel()
+			if sub, subOk := h.roomSubs[c.slug]; subOk {
+				sub.cancel()
 				delete(h.roomSubs, c.slug)
 			}
 		}
@@ -376,11 +388,12 @@ func (h *RedisHub) unregister(c *Client) {
 	}
 }
 
-func (h *RedisHub) listenRedisRoom(ctx context.Context, slug string) {
+func (h *RedisHub) listenRedisRoom(ctx context.Context, slug string, ready chan struct{}) {
 	pubsub := h.rdb.Subscribe(ctx, redisEventPrefix+slug)
 	defer func() { _ = pubsub.Close() }()
 
 	if _, err := pubsub.Receive(ctx); err != nil {
+		close(ready)
 		if ctx.Err() == nil {
 			log.Printf("redis subscribe failed (%s): %v", slug, err)
 		}
@@ -388,6 +401,7 @@ func (h *RedisHub) listenRedisRoom(ctx context.Context, slug string) {
 	}
 
 	ch := pubsub.Channel()
+	close(ready)
 	for {
 		select {
 		case <-ctx.Done():

@@ -25,6 +25,13 @@ export function formatCountdown(expiresAtIso?: string, nowMs: number = Date.now(
 }
 
 export function mergePollEvent(prev: PollView, ev: PollEvent): PollView {
+  if (ev.type === 'viewer_count') {
+    return {
+      ...prev,
+      viewerCount: ev.viewerCount !== undefined ? ev.viewerCount : prev.viewerCount,
+    };
+  }
+
   const nextOptions = ev.counts
     ? prev.options.map((opt) => ({
         ...opt,

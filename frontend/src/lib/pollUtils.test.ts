@@ -58,7 +58,19 @@ test('mergePollEvent updates live counts, active state, and viewer count', () =>
   assert.equal(afterVote.viewerCount, 2);
   assert.equal(afterVote.recentFeed?.[0]?.optionText, 'Go');
 
-  const afterClose = mergePollEvent(afterVote, {
+  const afterViewer = mergePollEvent(afterVote, {
+    type: 'viewer_count',
+    slug: 'abc12345',
+    totalVotes: 0,
+    isActive: false,
+    viewerCount: 4,
+    timestamp: '2026-12-08T18:00:08.000Z',
+  });
+  assert.equal(afterViewer.viewerCount, 4);
+  assert.equal(afterViewer.totalVotes, 3);
+  assert.equal(afterViewer.isActive, true);
+
+  const afterClose = mergePollEvent(afterViewer, {
     type: 'poll_status',
     slug: 'abc12345',
     isActive: false,

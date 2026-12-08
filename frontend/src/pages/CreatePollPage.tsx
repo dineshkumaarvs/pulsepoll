@@ -11,6 +11,7 @@ export const CreatePollPage: React.FC = () => {
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState(['', '']);
   const [allowMultiple, setAllowMultiple] = useState(false);
+  const [isPublic, setIsPublic] = useState(true);
   const [expiresInMinutes, setExpiresInMinutes] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -59,6 +60,7 @@ export const CreatePollPage: React.FC = () => {
         question: trimmedQ,
         options: cleanedOpts,
         allowMultiple,
+        isPublic,
         expiresInMinutes,
       });
       navigate(`/p/${poll.slug}?created=1`);
@@ -172,6 +174,29 @@ export const CreatePollPage: React.FC = () => {
                 Allow multiple choices
               </label>
             </div>
+          </div>
+
+          <div className="field" style={{ marginBottom: 20 }}>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 14px',
+                background: 'rgba(9, 13, 28, 0.8)',
+                border: '1px solid var(--card-border)',
+                borderRadius: 10,
+                cursor: 'pointer',
+                fontWeight: 500,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={isPublic}
+                onChange={(e) => setIsPublic(e.target.checked)}
+              />
+              Show this poll in Live Public Polls on the homepage
+            </label>
           </div>
 
           <button className="btn btn-primary" style={{ width: '100%' }} type="submit" disabled={submitting}>

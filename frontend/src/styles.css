@@ -408,3 +408,34 @@ a {
   20% { opacity: 1; transform: scale(1.04); }
   100% { opacity: 0.88; transform: scale(1); }
 }
+
+.feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.feed-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(9, 13, 28, 0.72);
+  border: 1px solid rgba(16, 185, 129, 0.22);
+  font-size: 0.86rem;
+}
+
+.leader-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}

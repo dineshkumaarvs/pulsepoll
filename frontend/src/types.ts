@@ -17,6 +17,7 @@ export interface Poll {
   question: string;
   options: PollOption[];
   allowMultiple: boolean;
+  isPublic: boolean;
   isActive: boolean;
   totalVotes: number;
   ownerId: string;
@@ -25,11 +26,17 @@ export interface Poll {
   createdAt: string;
 }
 
+export interface ActivityItem {
+  optionText: string;
+  timestamp: string;
+}
+
 export interface PollView extends Poll {
   isOwner: boolean;
   hasVoted: boolean;
   votedOptions?: string[];
   viewerCount: number;
+  recentFeed?: ActivityItem[];
 }
 
 export interface PollEvent {
@@ -39,6 +46,8 @@ export interface PollEvent {
   totalVotes?: number;
   isActive?: boolean;
   viewerCount?: number;
+  recentVote?: ActivityItem;
+  feed?: ActivityItem[];
   timestamp: string;
 }
 

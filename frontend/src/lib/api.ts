@@ -84,12 +84,15 @@ export const api = {
     question: string;
     options: string[];
     allowMultiple: boolean;
+    isPublic: boolean;
     expiresInMinutes: number;
   }) =>
     request<Poll>('/api/polls', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  listPublicPolls: () => request<{ polls: Poll[] }>('/api/polls/public'),
 
   listMyPolls: () => request<{ polls: Poll[] }>('/api/polls/mine'),
 

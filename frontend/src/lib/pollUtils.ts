@@ -32,11 +32,19 @@ export function mergePollEvent(prev: PollView, ev: PollEvent): PollView {
       }))
     : prev.options;
 
+  let nextFeed = prev.recentFeed || [];
+  if (ev.feed && ev.feed.length > 0) {
+    nextFeed = ev.feed;
+  } else if (ev.recentVote) {
+    nextFeed = [ev.recentVote, ...nextFeed].slice(0, 8);
+  }
+
   return {
     ...prev,
     options: nextOptions,
     totalVotes: ev.totalVotes !== undefined ? ev.totalVotes : prev.totalVotes,
     isActive: ev.isActive !== undefined ? ev.isActive : prev.isActive,
     viewerCount: ev.viewerCount !== undefined ? ev.viewerCount : prev.viewerCount,
+    recentFeed: nextFeed,
   };
 }

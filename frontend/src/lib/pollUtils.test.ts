@@ -30,6 +30,7 @@ test('mergePollEvent updates live counts, active state, and viewer count', () =>
       { id: 'opt_1', text: 'Node', votes: 0 },
     ],
     allowMultiple: false,
+    isPublic: true,
     isActive: true,
     totalVotes: 1,
     ownerId: 'u1',
@@ -47,6 +48,7 @@ test('mergePollEvent updates live counts, active state, and viewer count', () =>
     totalVotes: 3,
     isActive: true,
     viewerCount: 2,
+    recentVote: { optionText: 'Go', timestamp: '2026-12-08T18:00:05.000Z' },
     timestamp: '2026-12-08T18:00:05.000Z',
   });
 
@@ -54,6 +56,7 @@ test('mergePollEvent updates live counts, active state, and viewer count', () =>
   assert.equal(afterVote.options[0].votes, 2);
   assert.equal(afterVote.options[1].votes, 1);
   assert.equal(afterVote.viewerCount, 2);
+  assert.equal(afterVote.recentFeed?.[0]?.optionText, 'Go');
 
   const afterClose = mergePollEvent(afterVote, {
     type: 'poll_status',

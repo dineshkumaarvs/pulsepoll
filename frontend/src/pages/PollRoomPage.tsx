@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  Activity,
   Check,
   CheckCircle2,
   Circle,
@@ -12,6 +13,7 @@ import {
   QrCode,
   Square,
   CheckSquare,
+  Trophy,
   Unlock,
   Wifi,
   WifiOff,
@@ -283,6 +285,11 @@ export const PollRoomPage: React.FC = () => {
                         <Circle size={20} color="#64748b" />
                       )}
                       <span>{opt.text}</span>
+                      {isWinner && (
+                        <span className="leader-tag">
+                          <Trophy size={11} /> Leading
+                        </span>
+                      )}
                     </div>
                     <div className="option-stats">
                       <span className="option-pct">{pct}%</span>
@@ -337,6 +344,24 @@ export const PollRoomPage: React.FC = () => {
             </div>
           )}
         </div>
+
+        {poll.recentFeed && poll.recentFeed.length > 0 && (
+          <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--card-border)' }}>
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Activity size={14} color="#34d399" /> Recent Live Votes (Redis Stream)
+            </div>
+            <div className="feed-list">
+              {poll.recentFeed.slice(0, 5).map((item, idx) => (
+                <div className="feed-item" key={`${item.timestamp}-${idx}`}>
+                  <span>Vote cast for <strong>{item.optionText}</strong></span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                    {new Date(item.timestamp).toLocaleTimeString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {poll.isOwner && (
           <div style={{ marginTop: 20, display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 18, borderTop: '1px solid var(--card-border)' }}>

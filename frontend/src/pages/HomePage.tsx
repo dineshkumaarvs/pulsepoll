@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Copy, Download, ExternalLink, Lock, Plus, Radio, Trash2, Unlock } from 'lucide-react';
+import { ArrowRight, Check, Copy, Download, ExternalLink, Flame, Lock, Plus, Radio, Trash2, Unlock } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { Poll } from '../types';
@@ -10,9 +10,17 @@ export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const [joinSlug, setJoinSlug] = useState('');
   const [polls, setPolls] = useState<Poll[]>([]);
+  const [publicPolls, setPublicPolls] = useState<Poll[]>([]);
   const [loadingPolls, setLoadingPolls] = useState(false);
   const [error, setError] = useState('');
   const [copiedSlug, setCopiedSlug] = useState('');
+
+  useEffect(() => {
+    api
+      .listPublicPolls()
+      .then((res) => setPublicPolls(res.polls))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -194,6 +202,40 @@ export const HomePage: React.FC = () => {
               ))}
             </div>
           )}
+        </section>
+      )}
+
+      {publicPolls.length > 0 && (
+        <section style={{ marginTop: user ? 34 : 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Flame size={20} color="#34d399" /> Live Public Polls ({publicPolls.length})
+            </h2>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>
+              Click any poll to vote or watch live
+            </span>
+          </div>
+          <div className="polls-grid">
+            {publicPolls.map((poll) => (
+              <Link to={`/p/${poll.slug}`} className="poll-card-mini" key={`pub-${poll.id}`}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span className={`pill ${poll.isActive ? 'pill-live' : 'pill-closed'}`}>
+                    {poll.isActive ? 'Active' : 'Closed'}
+                  </span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem', fontWeight: 600 }}>
+                    {poll.totalVotes} {poll.totalVotes === 1 ? 'vote' : 'votes'}
+                  </span>
+                </div>
+                <div style={{ fontWeight: 700, fontSize: '1.03rem', lineHeight: 1.35 }}>
+                  {poll.question}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', color: '#818cf8', fontSize: '0.86rem', fontWeight: 600 }}>
+                  <span>By {poll.ownerName || 'Creator'}</span>
+                  <span>Open & Vote →</span>
+                </div>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
     </div>
